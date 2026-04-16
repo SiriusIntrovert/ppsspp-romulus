@@ -172,6 +172,14 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 	// Key used for debugging.
 	public static final String ARGS_EXTRA_KEY = "org.ppsspp.ppsspp.Args";
 
+	// Romulus integration: set memstick (save) path from launch intent.
+	public static final String ROMULUS_DATA_ROOT_EXTRA = "org.ppsspp.ppsspp.RomulusDataRoot";
+	// Romulus integration: ROM path, used alongside ROMULUS_DATA_ROOT_EXTRA.
+	public static final String ROMULUS_ROM_PATH_EXTRA = "org.ppsspp.ppsspp.RomulusRomPath";
+
+	// Persisted across onCreate calls so Initialize() can apply it.
+	private static String romulusDataRoot = null;
+
 	private static boolean m_hasNoNativeBinary = false;
 
 	public static boolean libraryLoaded = false;
@@ -502,6 +510,13 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 
 		NativeApp.audioConfig(optimalFramesPerBuffer, optimalSampleRate);
 		NativeApp.init(model, deviceType, languageRegion, apkFilePath, dataDir, extStorageDir, externalFilesDir, nativeLibDir, additionalStorageDirs, cacheDir, shortcut, installerName, Build.VERSION.SDK_INT, Build.BOARD);
+
+		// Romulus: redirect memstick (save/state) directory to the Romulus data root.
+		// Requires the "romulus_memstick" message handler in NativeApp.cpp (see Romulus fork notes).
+		if (romulusDataRoot != null) {
+			Log.i(TAG, "Romulus: overriding memstick path to " + romulusDataRoot);
+			NativeApp.sendMessageFromJava("romulus_memstick", romulusDataRoot);
+		}
 
 		// Allow C++ to tell us to use JavaGL or not.
 		javaGL = "true".equalsIgnoreCase(NativeApp.queryConfig("androidJavaGL"));
@@ -1925,12 +1940,25 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 	}
 
 	private static String parseIntent(Intent intent) {
+		// Romulus integration: capture data root before any path resolution.
+		String romulusRoot = intent.getStringExtra(ROMULUS_DATA_ROOT_EXTRA);
+		if (romulusRoot != null) {
+			Log.i(TAG, "Romulus: received data root: " + romulusRoot);
+			romulusDataRoot = romulusRoot;
+		}
+
 		Uri data = intent.getData();
 		if (data != null) {
 			String path = data.toString();
 			// Do some unescaping. Not really sure why needed.
 			return "\"" + path.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
 		} else {
+			// Romulus: if a ROM path extra is provided alongside the data root, use it.
+			String romulusRom = intent.getStringExtra(ROMULUS_ROM_PATH_EXTRA);
+			if (romulusRom != null) {
+				Log.i(TAG, "Romulus: launching ROM: " + romulusRom);
+				return "\"" + romulusRom.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+			}
 			String param = intent.getStringExtra(SHORTCUT_EXTRA_KEY);
 			String args = intent.getStringExtra(ARGS_EXTRA_KEY);
 			if (param != null) {

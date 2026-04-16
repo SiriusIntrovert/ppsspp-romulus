@@ -1489,6 +1489,9 @@ extern "C" void JNICALL Java_org_ppsspp_ppsspp_NativeApp_sendMessageFromJava(JNI
 			INFO_LOG(Log::IO, "Decoding '%s' to '%s'", param.c_str(), prm.c_str());
 		}
 		System_PostUIMessage(UIMessage::REQUEST_GAME_BOOT, StripQuotes(prm));
+	} else if (msg == "romulus_memstick") {
+		INFO_LOG(Log::System, "Romulus: setting memstick directory to '%s'", prm.c_str());
+		g_Config.memStickDirectory = Path(prm);
 	} else {
 		ERROR_LOG(Log::System, "Got unexpected message from Java, ignoring: %s / %s", msg.c_str(), prm.c_str());
 	}
